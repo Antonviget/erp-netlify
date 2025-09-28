@@ -1,0 +1,7 @@
+/*
+// Security headers for static SPA
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+Content-Security-Policy: default-src 'self' blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://identity.netlify.com; connect-src 'self' https://api.twoja-firma.pl https://api.netlify.com https://*.netlify.app /.netlify/identity https://identity.netlify.com https://*.netlify.app /.netlify/identity; base-uri 'self'; form-action 'self'
+Frame-Source: https://identity.netlify.com

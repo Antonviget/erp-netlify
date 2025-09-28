@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: ERP Produkcja – API
+  version: 1.0.0
+  description: Kontrakt REST dla systemu ERP w firmie produkcyjnej. JWT Bearer + RBAC (mock).
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PageNumber:
+      name: page[number]
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page[size]
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+  responses:
+    Problem:
+      description: Błąd (RFC 7807)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+      additionalProperties: true
+    Session:
+      type: object
+      properties:
+        token: { type: string }
+        user: { type: string }
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [Admin, Planner, Production, Warehouse, Finance, QA, Maintenance, HR, Sales, Viewer]
+    SalesOrder:
+      type: object
+      required: [id, customerId, date, status, lines]
+      properties:
+        id: { type: string }
+        customerId: { type: string }
+        date: { type: string, format: date }
+        status: { type: string, enum: [Nowe, W realizacji, Zafakturowane, Anulowane] }
+        totalNet: { type: number }
+        currency: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [sku, qty, price]
+            properties:
+              sku: { type: string }
+              qty: { type: number }
+              price: { type: number }
+              dueDate: { type: string, format: date }
+    PurchaseOrder:
+      type: object
+      required: [id, supplierId, status, lines]
+      properties:
+        id: { type: string }
+        supplierId: { type: string }
+        eta: { type: string, format: date }
+        status: { type: string, enum: [Nowe, Wysłane, Dostarczone, Anulowane] }
+        totalNet: { type: number }
+        currency: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [sku, qty, price]
+            properties:
+              sku: { type: string }
+              qty: { type: number }
+              price: { type: number }
+    MO:
+      type: object
+      required: [id, sku, planQty, status]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        planQty: { type: number }
+        doneQty: { type: number, default: 0 }
+        line: { type: string }
+        due: { type: string, format: date }
+        status: { type: string, enum: [Plan, W toku, Zakończone, Wstrzymane] }
+    InventoryItem:
+      type: object
+      properties:
+        sku: { type: string }
+        loc: { type: string }
+        qtyOnHand: { type: number }
+        qtyReserved: { type: number }
+    MRPProposal:
+      type: object
+      properties:
+        type: { type: string, enum: [Zakup, Produkcja] }
+        refId: { type: string }
+        sku: { type: string }
+        qty: { type: number }
+        due: { type: string, format: date }
+        source: { type: string }
+    NCR:
+      type: object
+      properties:
+        id: { type: string }
+        area: { type: string }
+        desc: { type: string }
+        status: { type: string, enum: [Otwarte, W toku, Zamknięte] }
+    WorkOrder:
+      type: object
+      properties:
+        id: { type: string }
+        machine: { type: string }
+        type: { type: string, enum: [Planowane, Awaryjne] }
+        status: { type: string, enum: [Nowe, W toku, Zamknięte] }
+        due: { type: string, format: date }
+    Invoice:
+      type: object
+      properties:
+        id: { type: string }
+        counterpart: { type: string }
+        date: { type: string, format: date }
+        amount: { type: number }
+        currency: { type: string }
+        status: { type: string, enum: [Wystawiona, Wysłana, Zapłacona, Do płatności] }
+    Employee:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        dept: { type: string }
+        role: { type: string }
+        shift: { type: string, enum: [A,B,C] }
+    Lead:
+      type: object
+      properties:
+        id: { type: string }
+        customer: { type: string }
+        stage: { type: string, enum: [Kwalifikacja, Oferta, Negocjacje, Wygrany, Przegrany] }
+        value: { type: number }
+        owner: { type: string }
+
+paths:
+  /auth/login:
+    post:
+      summary: Logowanie (mock JWT)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+
+  /auth/me:
+    get:
+      summary: Informacje o sesji
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+
+  /sales/orders:
+    get: { summary: Lista SO, responses: { '200': { description: OK } } }
+    post: { summary: Utwórz SO, responses: { '201': { description: Utworzono } } }
+
+  /purchases/orders:
+    get: { summary: Lista PO, responses: { '200': { description: OK } } }
+    post: { summary: Utwórz PO, responses: { '201': { description: Utworzono } } }
+
+  /production/mo:
+    get: { summary: Lista MO, responses: { '200': { description: OK } } }
+    post: { summary: Utwórz MO, responses: { '201': { description: Utworzono } } }
+
+  /inventory:
+    get: { summary: Stany, responses: { '200': { description: OK } } }
+
+  /mrp/run:
+    post: { summary: Uruchom MRP, responses: { '200': { description: OK } } }
+
+  /quality/ncr:
+    get: { summary: NCR, responses: { '200': { description: OK } } }
+    post: { summary: Dodaj NCR, responses: { '201': { description: Utworzono } } }
+
+  /maintenance/wo:
+    get: { summary: WO, responses: { '200': { description: OK } } }
+    post: { summary: Dodaj WO, responses: { '201': { description: Utworzono } } }
+
+  /finance/invoices:
+    get: { summary: Faktury, responses: { '200': { description: OK } } }
+    post: { summary: Dodaj FV, responses: { '201': { description: Utworzono } } }
+
+  /hr/employees:
+    get: { summary: Pracownicy, responses: { '200': { description: OK } } }
+    post: { summary: Dodaj pracownika, responses: { '201': { description: Utworzono } } }
+
+  /crm/leads:
+    get: { summary: Leady, responses: { '200': { description: OK } } }
+    post: { summary: Dodaj lead, responses: { '201': { description: Utworzono } } }
